@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wintrobe - Modelo de Producción de Poder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Calibri, 'Segoe UI', sans-serif; background: #F4F1EB; min-height: 100vh; padding: 12px; }
+  input[type=range] { -webkit-appearance: none; height: 6px; border-radius: 3px; background: #E8E4DC; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; cursor: pointer; }
+  button { font-family: Calibri, sans-serif; }
+  canvas { touch-action: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+const C = {
+  navy: "#1A2744", darkNavy: "#111B2E", accent: "#D4A853", white: "#FFFFFF",
+  offWhite: "#F4F1EB", lightGray: "#E8E4DC", bodyText: "#2C2C2C", red: "#B83A3A",
+  teal: "#2A7B88", green: "#3A7B5C", orange: "#C47B2B", blue: "#3B6BA5", medGray: "#9A9589",
+};
+
+/* ========== TAB 1: ISO-POWERLINES ========== */
+function IsoPowerlines() {
+  const canvasRef = useRef(null);
+  const [point, setPoint] = useState({ r: 50, l: 50 });
+  const [dragging, setDragging] = useState(false);
+  const W = 460, H = 380, PAD = 55, PADR = 20, PADT = 20;
+
+  const toCanvas = (r, l) => ({ x: PAD + (r / 100) * (W - PAD - PADR), y: PADT + (1 - l / 100) * (H - PAD - PADT) });
+  const fromCanvas = (cx, cy) => ({
+    r: Math.max(0, Math.min(100, ((cx - PAD) / (W - PAD - PADR)) * 100)),
+    l: Math.max(0, Math.min(100, (1 - (cy - PADT) / (H - PAD - PADT)) * 100))
+  });
+  const powerLevel = (r, l) => Math.sqrt(r * l);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = C.offWhite; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#ddd"; ctx.lineWidth = 0.5;
+    for (let i = 0; i <= 10; i++) {
+      const x = PAD + (i / 10) * (W - PAD - PADR), y = PADT + (i / 10) * (H - PAD - PADT);
+      ctx.beginPath(); ctx.moveTo(x, PADT); ctx.lineTo(x, H - PAD); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PADR, y); ctx.stroke();
+    }
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(PAD, PADT); ctx.lineTo(PAD, H - PAD); ctx.lineTo(W - PADR, H - PAD); ctx.stroke();
+    ctx.fillStyle = C.navy; ctx.font = "bold 13px Calibri, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Represión (R) →", (PAD + W - PADR) / 2, H - 12);
+    ctx.save(); ctx.translate(15, (PADT + H - PAD) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText("Lealtad (L) →", 0, 0); ctx.restore();
+
+    const levels = [20, 35, 50, 65, 80];
+    const labels = ["π₁ (bajo)", "π₂", "π₃", "π₄", "π₅ (alto)"];
+    const colors = [C.lightGray, "#c8c0b0", C.medGray, C.blue, C.navy];
+    levels.forEach((lvl, idx) => {
+      ctx.strokeStyle = colors[idx]; ctx.lineWidth = idx === 2 ? 2.5 : 1.5;
+      ctx.setLineDash(idx < 2 ? [4, 4] : []); ctx.beginPath(); let st = false;
+      for (let r = 1; r <= 100; r++) { const l = (lvl*lvl)/r; if (l>100||l<0) continue; const {x,y}=toCanvas(r,l); !st?(ctx.moveTo(x,y),st=true):ctx.lineTo(x,y); }
+      ctx.stroke(); ctx.setLineDash([]);
+      const lr = Math.min(95, (lvl*lvl)/8), ll = (lvl*lvl)/lr;
+      if (ll<=100&&ll>=0) { const {x:lx,y:ly}=toCanvas(lr,ll); ctx.fillStyle=colors[idx]; ctx.font="11px Calibri, sans-serif"; ctx.textAlign="left"; ctx.fillText(labels[idx],lx+4,ly-6); }
+    });
+
+    const piMin = 35;
+    ctx.strokeStyle = C.red; ctx.lineWidth = 2.5; ctx.setLineDash([6, 3]); ctx.beginPath(); let st2 = false;
+    for (let r = 1; r <= 100; r++) { const l=(piMin*piMin)/r; if(l>100||l<0)continue; const{x,y}=toCanvas(r,l); !st2?(ctx.moveTo(x,y),st2=true):ctx.lineTo(x,y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.red; ctx.font = "bold 12px Calibri, sans-serif"; ctx.textAlign = "left";
+    const pml = toCanvas(85, (piMin*piMin)/85); ctx.fillText("π-mín", pml.x-10, pml.y+18);
+
+    ctx.fillStyle = "rgba(184,58,58,0.06)"; ctx.beginPath(); ctx.moveTo(PAD, H-PAD);
+    for (let r=1;r<=100;r++){const l=(piMin*piMin)/r;if(l>100)continue;const{x,y}=toCanvas(r,Math.min(l,100));ctx.lineTo(x,y);}
+    ctx.lineTo(W-PADR, H-PAD); ctx.closePath(); ctx.fill();
+
+    const pw = powerLevel(point.r, point.l);
+    const {x:px,y:py} = toCanvas(point.r, point.l);
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2.5; ctx.beginPath(); let st3=false;
+    for(let r=1;r<=100;r++){const l=(pw*pw)/r;if(l>100||l<0)continue;const{x,y}=toCanvas(r,l);!st3?(ctx.moveTo(x,y),st3=true):ctx.lineTo(x,y);}
+    ctx.stroke();
+    ctx.fillStyle=C.accent; ctx.beginPath(); ctx.arc(px,py,8,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=C.white; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle=C.navy; ctx.font="bold 12px Calibri, sans-serif"; ctx.textAlign="left";
+    ctx.fillText(`R=${Math.round(point.r)} L=${Math.round(point.l)}`,px+12,py-2);
+    ctx.fillText(`π = ${pw.toFixed(1)}`,px+12,py+14);
+  }, [point]);
+
+  useEffect(() => { draw(); }, [draw]);
+
+  const getPos = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    const touch = e.touches ? e.touches[0] : e;
+    return { cx: (touch.clientX - rect.left) * (W / rect.width), cy: (touch.clientY - rect.top) * (H / rect.height) };
+  };
+  const handleStart = (e) => { e.preventDefault(); setDragging(true); const {cx,cy}=getPos(e); setPoint(fromCanvas(cx,cy)); };
+  const handleMove = (e) => { if(!dragging)return; e.preventDefault(); const{cx,cy}=getPos(e); setPoint(fromCanvas(cx,cy)); };
+  const handleEnd = () => setDragging(false);
+
+  const pw = powerLevel(point.r, point.l);
+  const belowMin = pw < 35;
+
+  return React.createElement("div", null,
+    React.createElement("div", { style: { display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" } },
+      React.createElement("div", null,
+        React.createElement("canvas", { ref: canvasRef, width: W, height: H,
+          style: { cursor: "crosshair", borderRadius: 8, border: `1px solid ${C.lightGray}`, width: "100%", maxWidth: 460 },
+          onMouseDown: handleStart, onMouseMove: handleMove, onMouseUp: handleEnd, onMouseLeave: handleEnd,
+          onTouchStart: handleStart, onTouchMove: handleMove, onTouchEnd: handleEnd }),
+        React.createElement("p", { style: { fontSize: 11, color: C.medGray, marginTop: 4, textAlign: "center" } }, "Arrastra el punto dorado para explorar combinaciones de R y L")
+      ),
+      React.createElement("div", { style: { flex: 1, minWidth: 220 } },
+        React.createElement("div", { style: { background: belowMin?"rgba(184,58,58,0.08)":"rgba(42,123,136,0.08)", borderRadius:8, padding:"14px 16px", marginBottom:12, borderLeft:`4px solid ${belowMin?C.red:C.teal}` } },
+          React.createElement("div", { style: { fontSize:13, fontWeight:700, color:belowMin?C.red:C.teal } }, belowMin?"⚠ ZONA DE PELIGRO":"✓ Poder suficiente"),
+          React.createElement("div", { style: { fontSize:12, color:C.bodyText, marginTop:4 } }, belowMin?"π está por debajo de π-mín. El dictador no tiene suficiente poder para mantenerse. Será derrocado.":"El dictador tiene poder suficiente para sostenerse en el cargo.")
+        ),
+        React.createElement("div", { style: { background:C.white, borderRadius:8, padding:"14px 16px", border:`1px solid ${C.lightGray}` } },
+          React.createElement("p", { style: { fontSize:13, fontWeight:700, color:C.navy, margin:"0 0 8px" } }, "¿Qué son las iso-powerlines?"),
+          React.createElement("p", { style: { fontSize:12, color:C.bodyText, margin:"0 0 6px", lineHeight:1.5 } }, "Cada curva conecta todas las combinaciones de Represión y Lealtad que producen el mismo nivel de poder. Funcionan como curvas de nivel en un mapa topográfico."),
+          React.createElement("p", { style: { fontSize:12, color:C.bodyText, margin:"0 0 6px", lineHeight:1.5 } }, "Hacia arriba-derecha = más poder. Hacia abajo-izquierda = menos poder."),
+          React.createElement("p", { style: { fontSize:12, color:C.bodyText, margin:0, lineHeight:1.5 } },
+            "La línea ", React.createElement("span", { style:{color:C.red,fontWeight:700} }, "roja punteada (π-mín)"), " marca el umbral mínimo: por debajo, el dictador cae.")
+        )
+      )
+    )
+  );
+}
+
+/* ========== TAB 2: QUADRANTS ========== */
+function Quadrants() {
+  const [repression, setRepression] = useState(30);
+  const [loyalty, setLoyalty] = useState(30);
+
+  const getType = (r, l) => {
+    if (r<=50&&l<=50) return {name:"TINPOT",color:C.orange,icon:"👑",desc:"Represión baja, lealtad baja. El dictador maximiza consumo personal. Solo busca el poder mínimo para sobrevivir."};
+    if (r>50&&l<=50) return {name:"TIRANO",color:C.red,icon:"✊",desc:"Represión alta, lealtad baja. Se sostiene solo por fuerza bruta. Políticas impopulares sin base de apoyo."};
+    if (r>50&&l>50) return {name:"TOTALITARIO",color:C.navy,icon:"👥",desc:"Represión alta, lealtad alta. Maximiza poder total. Partido de masas genera lealtad + represión sistemática."};
+    return {name:"TIMÓCRATA",color:C.green,icon:"💚",desc:"Represión baja, lealtad alta. Dictador benevolente. Poca evidencia empírica; tipo ideal del modelo."};
+  };
+
+  const type = getType(repression, loyalty);
+  const pw = Math.sqrt(repression * loyalty);
+  const examples = {
+    TINPOT:{label:"Shah de Irán",flag:"🇮🇷",resp:"Ante crisis: SUBE represión (opera al borde)"},
+    TIRANO:{label:"Pinochet, Chile",flag:"🇨🇱",resp:"Sin partido de masas. Curva dinero→poder empinada."},
+    TOTALITARIO:{label:"URSS de Stalin",flag:"☭",resp:"Ante crisis: BAJA represión (tiene margen de poder)"},
+    TIMÓCRATA:{label:"Tipo ideal (Platón)",flag:"🏛",resp:"Escasa evidencia real. Completa el modelo lógicamente."},
+  };
+  const ex = examples[type.name];
+
+  const quads = [
+    {name:"TIMÓCRATA",r:false,l:true,color:C.green},
+    {name:"TOTALITARIO",r:true,l:true,color:C.navy},
+    {name:"TINPOT",r:false,l:false,color:C.orange},
+    {name:"TIRANO",r:true,l:false,color:C.red},
+  ];
+
+  return React.createElement("div", null,
+    React.createElement("div", { style:{display:"flex",gap:20,flexWrap:"wrap"} },
+      React.createElement("div", { style:{flex:"1 1 280px",minWidth:260} },
+        React.createElement("div", { style:{background:C.white,borderRadius:8,padding:"16px 18px",border:`1px solid ${C.lightGray}`,marginBottom:12} },
+          React.createElement("label", { style:{fontSize:13,fontWeight:700,color:C.red,display:"block",marginBottom:6} }, `Represión (R): ${repression}%`),
+          React.createElement("input", { type:"range",min:5,max:95,value:repression,onChange:e=>setRepression(+e.target.value),style:{width:"100%",accentColor:C.red} }),
+          React.createElement("label", { style:{fontSize:13,fontWeight:700,color:C.green,display:"block",marginBottom:6,marginTop:14} }, `Lealtad (L): ${loyalty}%`),
+          React.createElement("input", { type:"range",min:5,max:95,value:loyalty,onChange:e=>setLoyalty(+e.target.value),style:{width:"100%",accentColor:C.green} })
+        ),
+        React.createElement("div", { style:{display:"flex",gap:6,flexWrap:"wrap"} },
+          [{label:"Tinpot",r:25,l:25},{label:"Tirano",r:80,l:20},{label:"Totalitario",r:80,l:80},{label:"Timócrata",r:20,l:80}].map(p =>
+            React.createElement("button", { key:p.label, onClick:()=>{setRepression(p.r);setLoyalty(p.l);},
+              style:{fontSize:11,padding:"5px 10px",borderRadius:5,border:`1px solid ${C.lightGray}`,background:C.white,cursor:"pointer",color:C.navy,fontWeight:600} }, p.label)
+          )
+        )
+      ),
+      React.createElement("div", { style:{flex:"1 1 280px",minWidth:260} },
+        React.createElement("div", { style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:4} },
+          quads.map(q => {
+            const active = q.name===type.name;
+            return React.createElement("div", { key:q.name, style:{
+              background:active?q.color:`${q.color}22`, color:active?C.white:q.color,
+              padding:"14px 12px", borderRadius:6, textAlign:"center", fontWeight:700, fontSize:14,
+              transition:"all 0.3s ease", transform:active?"scale(1.04)":"scale(1)",
+              boxShadow:active?"0 3px 12px rgba(0,0,0,0.2)":"none"
+            }}, q.name,
+              React.createElement("div", { style:{fontSize:10,fontWeight:400,marginTop:3,opacity:0.8} }, `R ${q.r?"alta":"baja"} / L ${q.l?"alta":"baja"}`)
+            );
+          })
+        )
+      )
+    ),
+    React.createElement("div", { style:{marginTop:16,background:type.color,borderRadius:8,padding:"16px 20px",color:C.white} },
+      React.createElement("div", { style:{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8} },
+        React.createElement("div", null,
+          React.createElement("span", {style:{fontSize:22}}, type.icon),
+          React.createElement("span", {style:{fontSize:20,fontWeight:700,marginLeft:8,fontFamily:"Georgia,serif"}}, type.name),
+          pw<35 && React.createElement("span", {style:{marginLeft:12,fontSize:12,background:"rgba(255,255,255,0.2)",padding:"2px 8px",borderRadius:10}}, "⚠ π < π-mín")
+        ),
+        React.createElement("div", {style:{fontSize:12,opacity:0.85}}, `π = ${pw.toFixed(1)} | ${ex.flag} ${ex.label}`)
+      ),
+      React.createElement("p", {style:{fontSize:13,margin:"10px 0 6px",lineHeight:1.5}}, type.desc),
+      React.createElement("p", {style:{fontSize:12,margin:0,fontStyle:"italic",opacity:0.85}}, ex.resp)
+    )
+  );
+}
+
+/* ========== TAB 3: INTEGRATED MODEL ========== */
+function IntegratedModel() {
+  const canvasRef = useRef(null);
+  const [consumption, setConsumption] = useState(30);
+  const [efficiency, setEfficiency] = useState(50);
+  const W=460,H=360,PAD=55,PADR=25,PADT=20;
+
+  const draw = useCallback(() => {
+    const canvas=canvasRef.current; if(!canvas)return;
+    const ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,W,H); ctx.fillStyle=C.offWhite; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle="#ddd"; ctx.lineWidth=0.5;
+    for(let i=0;i<=10;i++){const x=PAD+(i/10)*(W-PAD-PADR),y=PADT+(i/10)*(H-PAD-PADT);ctx.beginPath();ctx.moveTo(x,PADT);ctx.lineTo(x,H-PAD);ctx.stroke();ctx.beginPath();ctx.moveTo(PAD,y);ctx.lineTo(W-PADR,y);ctx.stroke();}
+    ctx.strokeStyle=C.navy;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(PAD,PADT);ctx.lineTo(PAD,H-PAD);ctx.lineTo(W-PADR,H-PAD);ctx.stroke();
+    ctx.fillStyle=C.navy;ctx.font="bold 13px Calibri,sans-serif";ctx.textAlign="center";
+    ctx.fillText("Poder (π) →",(PAD+W-PADR)/2,H-12);
+    ctx.save();ctx.translate(15,(PADT+H-PAD)/2);ctx.rotate(-Math.PI/2);ctx.fillText("Presupuesto (B) →",0,0);ctx.restore();
+
+    const toX=v=>PAD+(v/100)*(W-PAD-PADR), toY=v=>PADT+(1-v/100)*(H-PAD-PADT);
+    const eff=efficiency/50;
+    const bOfPi=pi=>{const pk=40+25*eff,wd=30+20*eff;return Math.max(0,pk*Math.exp(-((pi-wd)**2)/(2*(wd*0.7)**2))*1.6);};
+
+    ctx.strokeStyle=C.blue;ctx.lineWidth=3;ctx.beginPath();
+    for(let pi=0;pi<=100;pi++){const b=bOfPi(pi),x=toX(pi),y=toY(b);pi===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}ctx.stroke();
+    ctx.fillStyle=C.blue;ctx.font="bold 13px Calibri,sans-serif";ctx.textAlign="left";
+    const blp=15+10*eff;ctx.fillText("B(π)",toX(blp)+4,toY(bOfPi(blp))-10);
+    ctx.font="11px Calibri,sans-serif";ctx.fillText("poder → dinero",toX(blp)+4,toY(bOfPi(blp))+2);
+
+    const cFrac=consumption/100;
+    const piOfBmC=b=>{const av=Math.max(0,b-b*cFrac);return Math.sqrt(av)*(8+4*eff);};
+    ctx.strokeStyle=C.accent;ctx.lineWidth=3;ctx.beginPath();let st=false;
+    for(let b=0;b<=100;b++){const pi=piOfBmC(b);if(pi>100)continue;const x=toX(pi),y=toY(b);!st?(ctx.moveTo(x,y),st=true):ctx.lineTo(x,y);}ctx.stroke();
+    ctx.fillStyle=C.accent;ctx.font="bold 13px Calibri,sans-serif";
+    const plb=70,plp=Math.min(95,piOfBmC(plb));
+    if(plp<95){ctx.fillText("π(B−C)",toX(plp)+6,toY(plb)+4);ctx.font="11px Calibri,sans-serif";ctx.fillText("dinero → poder",toX(plp)+6,toY(plb)+16);}
+
+    let eqPi=0,eqB=0,minD=Infinity;
+    for(let pi=1;pi<=99;pi+=0.5){const b=bOfPi(pi),p2=piOfBmC(b),d=Math.abs(p2-pi);if(d<minD){minD=d;eqPi=pi;eqB=b;}}
+    if(minD<8){
+      const ex=toX(eqPi),ey=toY(eqB);
+      ctx.setLineDash([4,3]);ctx.strokeStyle=C.medGray;ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex,H-PAD);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(PAD,ey);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=C.red;ctx.beginPath();ctx.arc(ex,ey,7,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=C.white;ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle=C.red;ctx.font="bold 13px Calibri,sans-serif";ctx.textAlign="left";
+      ctx.fillText("E₀",ex+10,ey-6);ctx.font="11px Calibri,sans-serif";
+      ctx.fillText(`π*=${eqPi.toFixed(0)} B*=${eqB.toFixed(0)}`,ex+10,ey+8);
+      ctx.fillStyle=C.red;ctx.font="11px Calibri,sans-serif";ctx.textAlign="center";
+      ctx.fillText("π*",ex,H-PAD+14);ctx.textAlign="right";ctx.fillText("B*",PAD-6,ey+4);
+    }
+  }, [consumption, efficiency]);
+
+  useEffect(()=>{draw();},[draw]);
+
+  let hint="";
+  if(consumption>60)hint="Alto consumo → lógica de TINPOT: el dictador prioriza enriquecimiento personal.";
+  else if(efficiency>65&&consumption<40)hint="Alta eficiencia institucional + bajo consumo → lógica TOTALITARIA: maximiza poder.";
+  else if(efficiency<35)hint="Baja eficiencia institucional → el régimen tiene límites severos para acumular poder.";
+  else hint="Equilibrio intermedio: el régimen balancea consumo personal y acumulación de poder.";
+
+  return React.createElement("div", null,
+    React.createElement("div", {style:{display:"flex",gap:20,flexWrap:"wrap",alignItems:"flex-start"}},
+      React.createElement("div", null,
+        React.createElement("canvas", {ref:canvasRef,width:W,height:H,style:{borderRadius:8,border:`1px solid ${C.lightGray}`,width:"100%",maxWidth:460}})
+      ),
+      React.createElement("div", {style:{flex:1,minWidth:220}},
+        React.createElement("div", {style:{background:C.white,borderRadius:8,padding:"14px 16px",border:`1px solid ${C.lightGray}`,marginBottom:12}},
+          React.createElement("label", {style:{fontSize:13,fontWeight:700,color:C.orange,display:"block",marginBottom:4}}, `Consumo personal (C): ${consumption}%`),
+          React.createElement("input", {type:"range",min:5,max:85,value:consumption,onChange:e=>setConsumption(+e.target.value),style:{width:"100%",accentColor:C.orange}}),
+          React.createElement("p", {style:{fontSize:11,color:C.medGray,margin:"2px 0 12px"}}, "A mayor C, menos recursos para comprar poder"),
+          React.createElement("label", {style:{fontSize:13,fontWeight:700,color:C.teal,display:"block",marginBottom:4}}, `Eficiencia institucional: ${efficiency}%`),
+          React.createElement("input", {type:"range",min:15,max:85,value:efficiency,onChange:e=>setEfficiency(+e.target.value),style:{width:"100%",accentColor:C.teal}}),
+          React.createElement("p", {style:{fontSize:11,color:C.medGray,margin:"2px 0 0"}}, "¿Tiene partido de masas? ¿Economía controlada?")
+        ),
+        React.createElement("div", {style:{background:`${C.navy}10`,borderRadius:8,padding:"12px 14px",borderLeft:`4px solid ${C.navy}`}},
+          React.createElement("p", {style:{fontSize:12,fontWeight:700,color:C.navy,margin:"0 0 4px"}}, "Interpretación:"),
+          React.createElement("p", {style:{fontSize:12,color:C.bodyText,margin:0,lineHeight:1.5}}, hint)
+        )
+      )
+    ),
+    React.createElement("div", {style:{marginTop:12,background:C.white,borderRadius:8,padding:"12px 16px",border:`1px solid ${C.lightGray}`}},
+      React.createElement("p", {style:{fontSize:13,fontWeight:700,color:C.navy,margin:"0 0 6px"}}, "La ecuación de equilibrio: B(π) = Pπ · π(B−C) + C"),
+      React.createElement("p", {style:{fontSize:12,color:C.bodyText,margin:0,lineHeight:1.6}},
+        "El punto rojo E₀ es donde se cruzan ambas curvas. Ahí ni el dictador puede obtener más poder del que su presupuesto permite, ni más presupuesto del que su poder permite. Los límites a ambos se determinan simultáneamente. Mover los controles simula cómo cambian las condiciones."
+      )
+    )
+  );
+}
+
+/* ========== MAIN APP ========== */
+function App() {
+  const [tab, setTab] = useState(0);
+  const tabs = [{label:"Iso-powerlines",icon:"📈"},{label:"4 Tipos",icon:"🗂"},{label:"Modelo integrado",icon:"⚖️"}];
+
+  return React.createElement("div", {style:{maxWidth:780,margin:"0 auto"}},
+    React.createElement("div", {style:{background:C.navy,borderRadius:"10px 10px 0 0",padding:"18px 22px"}},
+      React.createElement("div", {style:{fontSize:11,color:C.accent,fontWeight:700,letterSpacing:2,marginBottom:4}}, "WINTROBE (2007)"),
+      React.createElement("div", {style:{fontSize:22,color:C.white,fontWeight:700,fontFamily:"Georgia,serif"}}, "El modelo de producción de poder"),
+      React.createElement("div", {style:{fontSize:12,color:C.medGray,marginTop:4}}, "π = π(L, R) — Explora interactivamente cómo Represión y Lealtad producen poder dictatorial")
+    ),
+    React.createElement("div", {style:{display:"flex",background:C.darkNavy,borderBottom:`3px solid ${C.accent}`}},
+      tabs.map((t,i) => React.createElement("button", {key:i,onClick:()=>setTab(i),style:{
+        flex:1,padding:"10px 8px",border:"none",
+        background:tab===i?C.accent:"transparent",color:tab===i?C.navy:C.medGray,
+        fontWeight:tab===i?700:500,fontSize:13,cursor:"pointer",transition:"all 0.2s",fontFamily:"Calibri,sans-serif"
+      }}, `${t.icon} ${t.label}`))
+    ),
+    React.createElement("div", {style:{background:C.offWhite,padding:"20px 22px",borderRadius:"0 0 10px 10px",border:`1px solid ${C.lightGray}`,borderTop:"none"}},
+      tab===0 && React.createElement(IsoPowerlines),
+      tab===1 && React.createElement(Quadrants),
+      tab===2 && React.createElement(IntegratedModel)
+    ),
+    React.createElement("div", {style:{textAlign:"center",fontSize:10,color:C.medGray,marginTop:8}},
+      "Sistemas Políticos Comparados — Prof. Juan | Basado en Wintrobe, R. (2007). Dictatorship: Analytical Approaches."
+    )
+  );
+}
+
+ReactDOM.render(React.createElement(App), document.getElementById("root"));
+</script>
+</body>
+</html>
